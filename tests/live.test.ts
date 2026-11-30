@@ -32,8 +32,10 @@ describe('live', () => {
   it('reports a project that cannot run', async () => { const r = await run(p, { targets: [{ file: 'tests/none.spec.ts' }] }); expect(r.ok).toBe(false); expect(!!r.problem).toBe(true) })
   it('serves MCP over stdio', async () => {
     const c = new Client({ name: 'probe', version: '1' }); await c.connect(new StdioClientTransport({ command: process.execPath, args: [resolve('dist/cli.mjs'), 'mcp', d, '--allow', 'run,propose'], env: { ...process.env, PORT: '4197' } as Record<string, string> }))
-    const names = (await c.listTools()).tools.map((t) => t.name); expect(names).toContain('run_test'); expect(names).not.toContain('explore_page'); expect(names).not.toContain('try_proposal')
-    const r: any = await c.callTool({ name: 'run_test', arguments: { file: S, test: 'sign in greets the person' } }); expect(r.content[0].text).toContain('passed'); await c.close()
+    try { // close even when a check fails, or the server keeps the test runner alive
+      const names = (await c.listTools()).tools.map((t) => t.name); expect(names).toContain('run_test'); expect(names).not.toContain('explore_page'); expect(names).not.toContain('try_proposal')
+      const r: any = await c.callTool({ name: 'run_test', arguments: { file: S, test: 'sign in greets the person' } }); expect(r.content[0].text).toContain('passed')
+    } finally { await c.close() }
   })
   it('leaves no files outside .breakwright', () => expect(existsSync(join(d, 'test-results'))).toBe(false))
 })

@@ -18,7 +18,11 @@ export function readLog(f: string): Seen[] { return existsSync(f) ? readFileSync
 /** Faults worth trying for what the test touched: what it changed first, page loads later. */
 export function planFaults(seen: Seen[], max = 12): { faults: Fault[]; skipped: number } {
   const clicks = [...new Set(seen.filter((s) => s.t === 'click').map((s) => s.key!))]
-  const apis = new Map<string, Seen>(); for (const s of seen) if (s.t === 'api' && (s.status ?? 0) < 400) apis.set(s.key!, s)
+  // In the order first sent. A call with an OK reply uses that reply; one that only failed is left out; one whose reply never
+  // came in time (the test ended first) is still a target, but without the reply nothing says it was JSON.
+  const order: string[] = [], ok = new Map<string, Seen>(), answered = new Set<string>()
+  for (const s of seen) if (s.t === 'api') { if (!order.includes(s.key!)) order.push(s.key!); if (s.status !== undefined) { answered.add(s.key!); if (s.status < 400 && !ok.has(s.key!)) ok.set(s.key!, s) } }
+  const apis = order.flatMap((k): Seen[] => ok.has(k) ? [ok.get(k)!] : answered.has(k) ? [] : [{ t: 'api', key: k }])
   const write = [...apis.values()].filter((s) => !s.key!.startsWith('GET ')), read = [...apis.values()].filter((s) => s.key!.startsWith('GET '))
   const data = (s: Seen): Fault[] => s.json ? [{ kind: 'change', key: s.key! }] : []
   const all: Fault[] = [

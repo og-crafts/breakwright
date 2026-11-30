@@ -117,6 +117,10 @@ describe('faults', () => {
     const { faults, skipped } = planFaults([{ t: 'api', key: 'GET /a', status: 200, json: true }, { t: 'click', key: 'button "x"' }, { t: 'api', key: 'POST /b', status: 200, json: true }], 3)
     expect(faults.map((f) => f.kind)).toEqual(['dead-action', 'fail', 'change']); expect(skipped).toBe(3)
   })
+  it('still breaks a call whose reply came after the test ended, and leaves out calls that only failed', () => {
+    const { faults } = planFaults([{ t: 'click', key: 'button "Add"' }, { t: 'api', key: 'GET /p' }, { t: 'api', key: 'GET /p', status: 200, json: true }, { t: 'api', key: 'POST /cart' }, { t: 'api', key: 'GET /bad' }, { t: 'api', key: 'GET /bad', status: 500 }], 9)
+    expect(faults).toEqual([{ kind: 'dead-action', key: 'button "Add"' }, { kind: 'fail', key: 'POST /cart' }, { kind: 'change', key: 'GET /p' }, { kind: 'fail', key: 'GET /p' }, { kind: 'empty', key: 'GET /p' }])
+  })
   it('tells a check from a blocked step, and never counts a fault that was not reached', () => {
     const r = (status: string, message = '') => ({ status, attempts: [{ status, ms: 1, attachments: [], errors: message ? [{ message }] : [] }] }) as never
     expect(judge(r('failed', 'Error: expect(locator).toHaveText(expected) failed'), true).verdict).toBe('caught')

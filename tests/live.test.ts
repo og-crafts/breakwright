@@ -18,7 +18,11 @@ const S = 'tests/shop.spec.ts', W = 'tests/weak.spec.ts'
 describe('live', () => {
   it('runs one test by line (folder name has spaces)', async () => { const r = await run(p, { targets: [{ file: S, line: line(S, 'add a mug') }] }); expect(r.problem).toBe(undefined); expect(r.results.length).toBe(1); expect(r.ok).toBe(true); expect(r.results[0].file).toBe(S) })
   it('a strong test catches faults', async () => { const r = await faultCheck(p, { file: S, line: line(S, 'add a mug') }, { max: 3 }); console.log(JSON.stringify(r.outcomes)); expect(r.baseline).toBe('passed'); expect(r.outcomes.map((o) => o.verdict)).toEqual(['caught', 'caught', 'caught']) })
-  it('a weak test misses them', async () => { const r = await faultCheck(p, { file: W, line: line(W, 'add a mug (weak)') }, { max: 3 }); console.log(JSON.stringify(r.outcomes)); expect(r.outcomes.map((o) => o.verdict)).toEqual(['missed', 'missed', 'missed']) })
+  it('a weak test misses them', async () => { const r = await faultCheck(p, { file: W, line: line(W, 'add a mug (weak)') }, { max: 3 }); console.log(JSON.stringify(r.outcomes))
+    // The weak test ends right after its click, so POST /api/cart may or may not answer in time; when it doesn't, the plan
+    // also breaks GET /api/products, which blocks the click ('stopped'). Either way the weak test catches nothing.
+    const v = r.outcomes.map((o) => o.verdict); expect(v).toHaveLength(3); expect(r.caught).toBe(0); expect(v).toContain('missed'); expect(v.every((x) => x === 'missed' || x === 'stopped')).toBe(true)
+  })
   it('a blocked step is not counted as a check', async () => { const r = await faultCheck(p, { file: W, line: line(W, 'add a mug (weak)') }); expect(r.outcomes.find((o) => o.kind === 'empty' && o.key === 'GET /api/products')!.verdict).toBe('stopped'); expect(r.caught).toBe(0) })
   it('reads a failure, finds the renamed button, and the repair passes as a trial', async () => {
     const f = join(d, 'tests/broken.spec.ts'); writeFileSync(f, `import { test, expect } from '@playwright/test'\ntest('renamed', async ({ page }) => {\n  await page.goto('/')\n  await page.getByRole('button', { name: 'Place an order' }).click()\n  await expect(page.getByRole('status')).toHaveText('Your cart is empty')\n})\n`)

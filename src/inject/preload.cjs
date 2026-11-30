@@ -51,6 +51,8 @@ async function setup(ctx) {
   await ctx.exposeBinding('__breakwrightNote', (_s, o) => log(o)).catch(() => {})
   await ctx.addInitScript(clickProbe, { target: f && f.kind === 'dead-action' ? f.key : null, record: !f })
   if (!f) {
+    // Note each call when it is sent too: a reply that lands after the test ends still counts as touched.
+    ctx.on('request', (req) => { if (['fetch', 'xhr'].includes(req.resourceType())) log({ t: 'api', key: keyOf(req) }) })
     ctx.on('response', (res) => {
       const req = res.request()
       if (!['fetch', 'xhr'].includes(req.resourceType())) return
